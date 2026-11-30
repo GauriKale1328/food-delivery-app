@@ -475,4 +475,97 @@ class _ShellState extends State<Shell> {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(mainAxisAlignment:
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text('Order #$shortId',
+                style: const TextStyle(
+                    fontWeight: FontWeight.w800, fontSize: 16)),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                  color: color.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(20)),
+              child: Text(labels[status] ?? status,
+                  style: TextStyle(
+                      color: color,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12)),
+            ),
+          ]),
+          const SizedBox(height: 4),
+          Text('${o['customer_name']}  •  $time',
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: (idx + 1) / 4,
+              minHeight: 6,
+              color: done ? Colors.green : brand,
+              backgroundColor: Colors.grey.shade200,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ...items.map<Widget>((it) => Text('${it['qty']} × ${it['name']}')),
+          const Divider(height: 20),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text('Total  ₹${o['total']}',
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text('served by ${o['served_by']}',
+                style: TextStyle(color: Colors.grey.shade500, fontSize: 11)),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget body;
+    if (loading) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (error != null && menu.isEmpty) {
+      body = Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('😕', style: TextStyle(fontSize: 56)),
+          Text(error!),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: loadMenu, child: const Text('Retry')),
+        ]),
+      );
+    } else {
+      body = tab == 0 ? menuPage() : (tab == 1 ? cartPage() : ordersPage());
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        title: const Text('🍴 FoodExpress',
+            style: TextStyle(color: brand, fontWeight: FontWeight.w800)),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720), child: body),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (i) => setState(() => tab = i),
+        destinations: [
+          const NavigationDestination(
+              icon: Icon(Icons.restaurant_menu), label: 'Menu'),
+          NavigationDestination(
+            icon: Badge(
+              label: Text('$cartCount'),
+              isLabelVisible: cartCount > 0,
+              child: const Icon(Icons.shopping_cart),
+            ),
+            label: 'Cart',
+          ),
+          const NavigationDestination(
+              icon: Icon(Icons.receipt_long), label: 'Orders'),
+        ],
+      ),
+    );
+  }
+}
