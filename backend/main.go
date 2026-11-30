@@ -179,4 +179,54 @@ func createOrder(w http.ResponseWriter, r *http.Request) {
 }
 
 func listOrders(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(),
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	opts := options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}}).SetLimit(50)
+	cur, err := orders.Find(ctx, bson.D{}, opts)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "db read failed"})
+		return
+	}
+	list := []Order{}
+	if err := cur.All(ctx, &list); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "db decode failed"})
+		return
+	}
+	for i := range list {
+		list[i].Status = statusFor(list[i].CreatedAt)
+		if list[i].Items == nil {
+			list[i].Items = []OrderItem{}
+		}
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+func main() {
+	hostname, _ = os.Hostname()
+	uri := os.Getenv("MONGO_URI")
+	if uri == "" {
+		uri = "mongodb://mongodb:27017"
+	}
+	client := connect(uri)
+	orders = client.Database("fooddelivery").Collection("orders")
+
+	http.HandleFunc("/health", cors(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "served_by": hostname})
+	}))
+	http.HandleFunc("/menu", cors(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, menu)
+	}))
+	http.HandleFunc("/orders", cors(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodPost:
+			createOrder(w, r)
+		case http.MethodGet:
+			listOrders(w, r)
+		default:
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		}
+	}))
+
+	log.Printf("backend %s listening on :8080", hostname)
+	log.Fatal(http.ListenAndServe(":8080", nil))
+}
